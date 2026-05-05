@@ -10,7 +10,11 @@ export function DataProvider({ children }) {
     return saved ? JSON.parse(saved) : defaultValue;
   };
 
-  const [contacts, setContacts] = useState(() => load('contacts', mock.mockContacts));
+  const [contacts, setContacts] = useState(() => load('contacts', mock.mockContacts.map(c => ({
+    ...c,
+    lastStageUpdate: c.lastStageUpdate || new Date().toISOString()
+  }))));
+
   const [tasks, setTasks] = useState(() => load('tasks', mock.mockTasks));
   const [pipeline, setPipeline] = useState(() => load('pipeline', mock.mockPipeline));
   const [companies, setCompanies] = useState(() => load('companies', mock.mockCompanies));
@@ -22,6 +26,13 @@ export function DataProvider({ children }) {
     { id: 3, name: 'Pedro Alves', email: 'pedro@hiwan.com', role: 'Vendedor', status: 'Ativo', avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=100&h=100&fit=crop' },
     { id: 4, name: 'Mariana Costa', email: 'mariana@hiwan.com', role: 'Vendedor', status: 'Pendente' },
   ]));
+
+  const [automationRules, setAutomationRules] = useState(() => load('automationRules', [
+    { stage: 'Lead', days: 2, action: 'Entrar em contato' },
+    { stage: 'Proposta', days: 5, action: 'Realizar follow-up' },
+    { stage: 'Negociação', days: 3, action: 'Avançar negócio' },
+  ]));
+
 
   const [isLoggedIn, setIsLoggedIn] = useState(() => localStorage.getItem('hiwan_auth') === 'true');
 
@@ -43,6 +54,7 @@ export function DataProvider({ children }) {
   useEffect(() => { localStorage.setItem('hiwan_companies', JSON.stringify(companies)); }, [companies]);
   useEffect(() => { localStorage.setItem('hiwan_user', JSON.stringify(user)); }, [user]);
   useEffect(() => { localStorage.setItem('hiwan_users', JSON.stringify(users)); }, [users]);
+  useEffect(() => { localStorage.setItem('automationRules', JSON.stringify(automationRules)); }, [automationRules]);
   useEffect(() => { localStorage.setItem('hiwan_auth', isLoggedIn.toString()); }, [isLoggedIn]);
 
   useEffect(() => { 
@@ -207,8 +219,10 @@ export function DataProvider({ children }) {
       isLoggedIn, setIsLoggedIn,
 
       viewingItem, setViewingItem,
-      activePage, setActivePage
+      activePage, setActivePage,
+      automationRules, setAutomationRules
     }}>
+
 
 
 

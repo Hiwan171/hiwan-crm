@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, User, Mail, Phone, Building2, Tag, Calendar, Briefcase, Shield, Plus } from 'lucide-react';
+import { X, User, Mail, Phone, Building2, Tag, Calendar, Briefcase, Shield, Plus, Zap } from 'lucide-react';
 import { useData } from '../context/DataContext';
 
 export default function Modal({ title, onClose, children }) {
@@ -17,7 +17,8 @@ export default function Modal({ title, onClose, children }) {
 }
 
 export function NewLeadModal({ type, onClose }) {
-  const { addContact, setCompanies, setTasks, setUsers, editingItem, setEditingItem, updateItem } = useData();
+  const { addContact, setCompanies, setTasks, setUsers, automationRules, setAutomationRules, editingItem, setEditingItem, updateItem } = useData();
+
 
 
   
@@ -26,8 +27,10 @@ export function NewLeadModal({ type, onClose }) {
     contact: { name: '', email: '', phone: '', company: '', tag: 'Novo', status: 'Lead', value: 'R$ 0' },
     company: { name: '', sector: 'Tecnologia', size: 'Médio', revenue: 'R$ 0' },
     task: { title: '', contact: '', due: '', priority: 'Média', type: 'task' },
-    user: { name: '', email: '', role: 'Vendedor', status: 'Ativo' }
+    user: { name: '', email: '', role: 'Vendedor', status: 'Ativo' },
+    automation: { stage: 'Lead', days: 1, action: '', desc: '' }
   };
+
 
 
   const [form, setForm] = useState(editingItem || initialForm[type] || initialForm.lead);
@@ -45,10 +48,12 @@ export function NewLeadModal({ type, onClose }) {
         contact: 'contacts',
         company: 'companies',
         task: 'tasks',
-        user: 'users'
+        user: 'users',
+        automation: 'automationRules'
       };
       updateItem(typeMap[type], form);
     } else {
+
 
 
       if (type === 'lead' || type === 'contact') {
@@ -71,8 +76,12 @@ export function NewLeadModal({ type, onClose }) {
           ...form,
           status: 'Pendente'
         }, ...prev]);
+      } else if (type === 'automation') {
+        if (!form.action) return;
+        setAutomationRules(prev => [...prev, { ...form, id: prev.length + 1 }]);
       }
     }
+
     handleClose();
   };
 
@@ -82,8 +91,10 @@ export function NewLeadModal({ type, onClose }) {
     contact: editingItem ? 'Editar Contato' : 'Novo Contato',
     company: editingItem ? 'Editar Empresa' : 'Nova Empresa',
     task: editingItem ? 'Editar Tarefa' : 'Nova Tarefa',
-    user: editingItem ? 'Editar Usuário' : 'Convidar Usuário'
+    user: editingItem ? 'Editar Usuário' : 'Convidar Usuário',
+    automation: editingItem ? 'Editar Regra' : 'Nova Regra de Alerta'
   };
+
 
 
   return (
@@ -191,7 +202,35 @@ export function NewLeadModal({ type, onClose }) {
             <input className="input-field" placeholder="https://..." value={form.avatar || ''} onChange={set('avatar')} />
           </div>
         </>
+      )}
 
+      {type === 'automation' && (
+        <>
+          <div className="input-group">
+            <label className="input-label"><Zap size={12} style={{ display: 'inline', marginRight: 4 }} />Ação do Alerta</label>
+            <input className="input-field" placeholder="Ex: Ligar para prospect" value={form.action} onChange={set('action')} />
+          </div>
+          <div className="input-group">
+            <label className="input-label">Descrição Curta</label>
+            <input className="input-field" placeholder="Ex: Tentar contato após 48h parado" value={form.desc} onChange={set('desc')} />
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <div className="input-group">
+              <label className="input-label">Etapa do Pipeline</label>
+              <select className="input-field" value={form.stage} onChange={set('stage')}>
+                <option>Lead</option>
+                <option>Qualificação</option>
+                <option>Proposta</option>
+                <option>Negociação</option>
+                <option>Fechamento</option>
+              </select>
+            </div>
+            <div className="input-group">
+              <label className="input-label">Dias de Inatividade</label>
+              <input className="input-field" type="number" min="1" value={form.days} onChange={set('days')} />
+            </div>
+          </div>
+        </>
       )}
 
 

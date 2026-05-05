@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { User, Bell, Shield, Users, Link, Palette, Save, Eye, EyeOff } from 'lucide-react';
+import { User, Bell, Shield, Users, Link, Palette, Save, Eye, EyeOff, Zap, Plus } from 'lucide-react';
 import { mockUser as defaultUser } from '../data/mockData';
 import { useData } from '../context/DataContext';
 
@@ -10,8 +10,10 @@ const TABS = [
   { id: 'notifications', label: 'Notificações', icon: Bell },
   { id: 'security', label: 'Segurança', icon: Shield },
   { id: 'team', label: 'Equipe', icon: Users },
+  { id: 'automation', label: 'Automações', icon: Zap },
   { id: 'integrations', label: 'Integrações', icon: Link },
 ];
+
 
 const TEAM_MEMBERS = [
   { name: 'Pedro Alves', email: 'pedro@hiwancrm.com', role: 'Gerente de Vendas', initials: 'PA', status: 'Ativo' },
@@ -30,7 +32,8 @@ const INTEGRATIONS = [
 ];
 
 export default function Settings() {
-  const { user, setUser } = useData();
+  const { user, setUser, automationRules, openEditModal, setActiveModal } = useData();
+
   const [tab, setTab] = useState('profile');
   const [showPw, setShowPw] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -220,7 +223,54 @@ export default function Settings() {
             </div>
           )}
 
+          {tab === 'automation' && (
+            <div className="card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+                <div>
+                  <h2 style={{ fontSize: '1.1rem', fontWeight: 800 }}>Regras de Alerta Automático</h2>
+                  <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Defina quando o sistema deve gerar alertas baseados no tempo de inatividade.</p>
+                </div>
+                <button className="btn btn-primary btn-sm" onClick={() => setActiveModal('automation')}><Plus size={14} /> Nova Regra</button>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                {automationRules.map((rule, i) => (
+                  <div key={i} className="card" style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border)', padding: '16px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                        <div style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--accent-dim)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                          <Zap size={16} color="var(--accent)" />
+                        </div>
+                        <div>
+                          <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>{rule.action}</div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{rule.desc || `Alerta automático para etapa ${rule.stage}`}</div>
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
+                        <div style={{ textAlign: 'right' }}>
+                          <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Gatilho</div>
+                          <div style={{ fontWeight: 600, fontSize: '0.85rem' }}>{rule.days} dias em {rule.stage}</div>
+                        </div>
+                        <button className="btn btn-ghost btn-sm" onClick={() => openEditModal('automation', rule)}>Editar</button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+
+              <div style={{ marginTop: 24, padding: 16, background: 'rgba(59,130,246,0.05)', borderRadius: 12, border: '1px solid rgba(59,130,246,0.1)' }}>
+                <h4 style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--accent)', marginBottom: 8 }}>💡 Como funciona?</h4>
+                <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                  O motor de inteligência do Hiwan CRM monitora o "envelhecimento" de cada card no pipeline. 
+                  Quando um lead ultrapassa o tempo definido, um alerta visual é gerado na **Agenda** e uma tarefa de alta prioridade é criada automaticamente para o vendedor responsável.
+                </p>
+              </div>
+            </div>
+          )}
+
           {tab === 'integrations' && (
+
             <div className="card">
               <h2 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: 20 }}>Integrações</h2>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>

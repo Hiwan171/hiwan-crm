@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Zap } from 'lucide-react';
 import { mockCalendarEvents } from '../data/mockData';
 import { useData } from '../context/DataContext';
 
@@ -27,7 +27,29 @@ function getCalDays(year, month) {
 }
 
 export default function CalendarPage() {
-  const { setActiveModal, openEditModal } = useData();
+  const { setActiveModal, openEditModal, contacts, automationRules } = useData();
+
+  // Intelligent Alerts Logic
+  const alerts = contacts.map(c => {
+    const rule = automationRules.find(r => r.stage === c.status);
+    if (!rule) return null;
+    
+    const lastUpdate = new Date(c.lastStageUpdate);
+    const diffDays = Math.floor((new Date() - lastUpdate) / (1000 * 60 * 60 * 24));
+    
+    if (diffDays >= rule.days) {
+      return {
+        id: `alert-${c.id}`,
+        title: `${rule.action}: ${c.name}`,
+        date: new Date().toISOString().split('T')[0],
+        type: 'alert',
+        contact: c.name,
+        days: diffDays
+      };
+    }
+    return null;
+  }).filter(Boolean);
+
 
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
@@ -74,15 +96,18 @@ export default function CalendarPage() {
           <div className="cal-grid">
             {days.map((day, i) => {
               const dateStr = day.current ? getDateStr(day) : null;
-              const events = dateStr ? (mockCalendarEvents[dateStr] || []) : [];
+              const dayEvents = dateStr ? (mockCalendarEvents[dateStr] || []) : [];
+              const dayAlerts = alerts.filter(a => a.date === dateStr);
+              const combinedEvents = [...dayAlerts, ...dayEvents];
+
               const isToday = dateStr === todayStr;
               return (
                 <div key={i} className={`cal-day ${!day.current ? 'other-month' : ''} ${isToday ? 'today' : ''}`}>
                   <div className="cal-day-num">{day.date}</div>
-                  {events.slice(0, 2).map((ev, j) => (
+                  {combinedEvents.slice(0, 2).map((ev, j) => (
                     <div 
                       key={j} 
-                      className={`cal-event ${EVENT_TYPE_COLOR[ev.type] || ''}`} 
+                      className={`cal-event ${ev.type === 'alert' ? 'red' : (EVENT_TYPE_COLOR[ev.type] || '')}`} 
                       title={ev.title}
                       onClick={(e) => { e.stopPropagation(); openEditModal('task', ev); }}
                       style={{ cursor: 'pointer' }}
@@ -91,10 +116,11 @@ export default function CalendarPage() {
                     </div>
 
                   ))}
-                  {events.length > 2 && (
-                    <div style={{ fontSize: '0.6rem', color: 'var(--text-muted)' }}>+{events.length - 2} mais</div>
+                  {combinedEvents.length > 2 && (
+                    <div style={{ fontSize: '0.6rem', color: 'var(--text-muted)' }}>+{combinedEvents.length - 2} mais</div>
                   )}
                 </div>
+
               );
             })}
           </div>
@@ -103,6 +129,23 @@ export default function CalendarPage() {
         {/* Upcoming Events */}
         <div>
           <div className="card" style={{ marginBottom: 12 }}>
+            <div className="card-title" style={{ marginBottom: 16 }}>Alertas Inteligentes</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {alerts.length === 0 ? (
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textAlign: 'center', padding: '10px 0' }}>Nenhum alerta pendente</div>
+              ) : (
+                alerts.map(alert => (
+                  <div key={alert.id} style={{ padding: '10px', background: 'rgba(239, 68, 68, 0.05)', borderLeft: '3px solid var(--danger)', borderRadius: 8 }}>
+                    <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)' }}>{alert.title}</div>
+                    <div style={{ fontSize: '0.7rem', color: 'var(--danger)', marginTop: 2, fontWeight: 600 }}>Parado há {alert.days} dias</div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          <div className="card" style={{ marginBottom: 12 }}>
+
             <div className="card-title" style={{ marginBottom: 16 }}>Próximos Eventos</div>
             {upcomingEvents.map(([date, events]) => (
               <div key={date} style={{ marginBottom: 14 }}>
@@ -131,7 +174,14 @@ export default function CalendarPage() {
           {/* Legend */}
           <div className="card">
             <div className="card-title" style={{ marginBottom: 12 }}>Legenda</div>
-            {[['Tarefa', 'var(--accent)'], ['Reunião', 'var(--info)'], ['Ligação', 'var(--success)'], ['Evento', 'var(--warning)']].map(([l, c]) => (
+            {[
+              ['Alerta Automático', 'var(--danger)'],
+              ['Tarefa', 'var(--accent)'], 
+              ['Reunião', 'var(--info)'], 
+              ['Ligação', 'var(--success)'], 
+              ['Evento', 'var(--warning)']
+            ].map(([l, c]) => (
+
               <div key={l} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                 <div style={{ width: 10, height: 10, borderRadius: 3, background: c }} />
                 <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{l}</span>
