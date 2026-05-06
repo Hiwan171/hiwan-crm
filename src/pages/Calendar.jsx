@@ -1,6 +1,5 @@
-import React, { useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus, Zap } from 'lucide-react';
-import { mockCalendarEvents } from '../data/mockData';
+import { useState } from 'react';
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useData } from '../context/DataContext';
 
 
@@ -27,7 +26,7 @@ function getCalDays(year, month) {
 }
 
 export default function CalendarPage() {
-  const { setActiveModal, openEditModal, contacts, automationRules } = useData();
+  const { setActiveModal, openEditModal, contacts, tasks, automationRules, showToast } = useData();
 
   // Intelligent Alerts Logic
   const alerts = contacts.map(c => {
@@ -58,13 +57,21 @@ export default function CalendarPage() {
 
   const days = getCalDays(year, month);
   const todayStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+  const calendarEvents = tasks.reduce((events, task) => {
+    if (!task.due) return events;
+    const event = { ...task, title: task.title, type: task.type || 'task' };
+    return {
+      ...events,
+      [task.due]: [...(events[task.due] || []), event],
+    };
+  }, {});
 
   const prevMonth = () => { if (month === 0) { setMonth(11); setYear(y => y-1); } else setMonth(m => m-1); };
   const nextMonth = () => { if (month === 11) { setMonth(0); setYear(y => y+1); } else setMonth(m => m+1); };
 
   const getDateStr = (day) => `${year}-${String(month+1).padStart(2,'0')}-${String(day.date).padStart(2,'0')}`;
 
-  const upcomingEvents = Object.entries(mockCalendarEvents)
+  const upcomingEvents = Object.entries(calendarEvents)
     .sort(([a], [b]) => a.localeCompare(b))
     .slice(0, 5);
 
@@ -96,7 +103,7 @@ export default function CalendarPage() {
           <div className="cal-grid">
             {days.map((day, i) => {
               const dateStr = day.current ? getDateStr(day) : null;
-              const dayEvents = dateStr ? (mockCalendarEvents[dateStr] || []) : [];
+              const dayEvents = dateStr ? (calendarEvents[dateStr] || []) : [];
               const dayAlerts = alerts.filter(a => a.date === dateStr);
               const combinedEvents = [...dayAlerts, ...dayEvents];
 
@@ -109,7 +116,15 @@ export default function CalendarPage() {
                       key={j} 
                       className={`cal-event ${ev.type === 'alert' ? 'red' : (EVENT_TYPE_COLOR[ev.type] || '')}`} 
                       title={ev.title}
-                      onClick={(e) => { e.stopPropagation(); openEditModal('task', ev); }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (ev.type === 'alert') {
+                          showToast(ev.title, 'warning');
+                          setActiveModal('task');
+                        } else {
+                          openEditModal('task', ev);
+                        }
+                      }}
                       style={{ cursor: 'pointer' }}
                     >
                       {ev.title}

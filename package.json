@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "leads:server": "node scripts/lead-inbox-server.mjs",
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview"

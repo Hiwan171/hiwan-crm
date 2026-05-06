@@ -1,45 +1,38 @@
-import React, { useState } from 'react';
-import { Search, Plus, Building2, Users, Briefcase, TrendingUp, Edit, User, Copy, Trash2 } from 'lucide-react';
+import { Building2, Users, Briefcase, TrendingUp, Edit, User } from 'lucide-react';
 import { useData } from '../context/DataContext';
 import ActionMenu from '../components/ActionMenu';
 
-
-const STATUS_BADGE = { 'Ativo': 'badge-success', 'Prospect': 'badge-accent', 'Inativo': 'badge-muted' };
-const SECTOR_COLORS = ['#FF6B2B','#3B82F6','#22C55E','#F59E0B','#8B5CF6','#EC4899'];
+const STATUS_BADGE = { Ativo: 'badge-success', Prospect: 'badge-accent', Inativo: 'badge-muted' };
+const SECTOR_COLORS = ['#FF6B2B', '#3B82F6', '#22C55E', '#F59E0B', '#8B5CF6', '#EC4899'];
 
 export default function Companies() {
-  const { companies, setCompanies, searchQuery, setActiveModal, openEditModal, deleteItem, setViewingItem, setActivePage, user: currentUser } = useData();
+  const {
+    companies, searchQuery, openEditModal, setViewingItem, setActivePage, isBootLoading,
+  } = useData();
 
-
-
-
-
-  const filtered = companies.filter(c =>
-    c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    c.sector.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filtered = companies.filter(company => {
+    const searchable = `${company.name || ''} ${company.sector || ''} ${company.city || ''} ${company.state || ''}`;
+    return searchable.toLowerCase().includes(searchQuery.toLowerCase());
+  });
 
   return (
     <div className="page-content">
       <div className="page-header">
         <div>
           <h1 className="page-title">Empresas</h1>
-          <p className="page-subtitle">{companies.length} empresas cadastradas</p>
+          <p className="page-subtitle">{companies.length} clientes fechados no pipeline</p>
         </div>
-        <div style={{ display: 'flex', gap: 10 }}>
-          <button className="btn btn-primary btn-sm" onClick={() => setActiveModal('company')}><Plus size={14} /> Nova Empresa</button>
-        </div>
-
+        <button className="btn btn-secondary btn-sm" onClick={() => setActivePage('pipeline')}>
+          <Briefcase size={14} /> Ver Pipeline
+        </button>
       </div>
 
-
-      {/* Stats strip */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 24 }}>
+      <div className="summary-grid">
         {[
-          ['Total Empresas', companies.length, Building2, '#FF6B2B'],
-          ['Empresas Ativas', companies.filter(c => c.status === 'Ativo').length, TrendingUp, '#22C55E'],
-          ['Total Contatos', companies.reduce((s, c) => s + c.contacts, 0), Users, '#3B82F6'],
-          ['Deals Ativos', companies.reduce((s, c) => s + c.deals, 0), Briefcase, '#F59E0B'],
+          ['Clientes Fechados', companies.length, Building2, '#FF6B2B'],
+          ['Empresas Ativas', companies.filter(company => company.status === 'Ativo').length, TrendingUp, '#22C55E'],
+          ['Contatos Vinculados', companies.reduce((sum, company) => sum + Number(company.contacts || 0), 0), Users, '#3B82F6'],
+          ['Deals Fechados', companies.reduce((sum, company) => sum + Number(company.deals || 0), 0), Briefcase, '#F59E0B'],
         ].map(([label, value, Icon, color]) => (
           <div key={label} className="card" style={{ padding: 16 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -55,13 +48,23 @@ export default function Companies() {
         ))}
       </div>
 
-      {/* Cards grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16 }}>
-        {filtered.map((company, i) => (
+      <div className="companies-grid">
+        {isBootLoading && Array.from({ length: 6 }).map((_, index) => (
+          <div className="skeleton-card" key={`company-skeleton-${index}`} />
+        ))}
+
+        {!isBootLoading && filtered.length === 0 && (
+          <div className="empty-state premium-empty" style={{ gridColumn: '1 / -1' }}>
+            <strong>Nenhuma empresa fechada</strong>
+            <span>Mova um negócio para Fechado no pipeline para ele aparecer aqui.</span>
+          </div>
+        )}
+
+        {!isBootLoading && filtered.map((company, index) => (
           <div key={company.id} className="card" style={{ cursor: 'pointer', transition: 'all 0.2s' }}>
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 16 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <div style={{ width: 44, height: 44, borderRadius: 10, background: `${SECTOR_COLORS[i % SECTOR_COLORS.length]}20`, border: `1px solid ${SECTOR_COLORS[i % SECTOR_COLORS.length]}30`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '0.85rem', color: SECTOR_COLORS[i % SECTOR_COLORS.length] }}>
+                <div style={{ width: 44, height: 44, borderRadius: 10, background: `${SECTOR_COLORS[index % SECTOR_COLORS.length]}20`, border: `1px solid ${SECTOR_COLORS[index % SECTOR_COLORS.length]}30`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '0.85rem', color: SECTOR_COLORS[index % SECTOR_COLORS.length] }}>
                   {company.initials}
                 </div>
                 <div>
@@ -75,7 +78,7 @@ export default function Companies() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 16 }}>
               {[
                 ['Contatos', company.contacts, '#3B82F6'],
-                ['Deals', company.deals, '#8B5CF6'],
+                ['Fechados', company.deals, '#8B5CF6'],
                 ['Porte', company.size, '#F59E0B'],
               ].map(([label, value, color]) => (
                 <div key={label} style={{ background: 'var(--bg-secondary)', borderRadius: 8, padding: '8px 10px', textAlign: 'center' }}>
@@ -85,14 +88,20 @@ export default function Companies() {
               ))}
             </div>
 
+            <div style={{ display: 'grid', gap: 6, marginBottom: 16, color: 'var(--text-secondary)', fontSize: '0.76rem' }}>
+              <div>Último negócio: <strong style={{ color: 'var(--text-primary)' }}>{company.lastDealTitle}</strong></div>
+              <div>Local: <strong style={{ color: 'var(--text-primary)' }}>{company.location || 'Não informado'}</strong></div>
+              <div>Responsável: <strong style={{ color: 'var(--text-primary)' }}>{company.owner || 'Não informado'}</strong></div>
+            </div>
+
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
-                <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginBottom: 2 }}>Receita Total</div>
+                <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginBottom: 2 }}>Receita Fechada</div>
                 <div style={{ fontWeight: 700, color: 'var(--accent)' }}>{company.revenue}</div>
               </div>
               <div style={{ display: 'flex', gap: 6 }}>
-                <button 
-                  className="btn btn-secondary btn-sm" 
+                <button
+                  className="btn btn-secondary btn-sm"
                   style={{ fontSize: '0.75rem', padding: '6px 12px' }}
                   onClick={() => {
                     setViewingItem(company);
@@ -102,33 +111,21 @@ export default function Companies() {
                   Ver Perfil
                 </button>
 
-
-                <ActionMenu 
+                <ActionMenu
                   options={[
-                    { label: 'Editar', icon: Edit, action: 'edit' },
+                    { label: 'Editar dados', icon: Edit, action: 'edit' },
                     { label: 'Ver Perfil', icon: User, action: 'view' },
-                    { label: 'Duplicar', icon: Copy, action: 'duplicate' },
-                    { label: 'Excluir', icon: Trash2, action: 'delete', danger: true, hidden: currentUser.role === 'Vendedor' },
-                  ].filter(o => !o.hidden)}
-                  onAction={(a) => {
-
-                  if (a === 'delete') {
-                    if (window.confirm(`Excluir a empresa ${company.name}?`)) deleteItem('companies', company.id);
-                  } else if (a === 'edit') {
-                    openEditModal('company', company);
-                  } else if (a === 'view' || a === 'history') {
-                    setViewingItem(company);
-                    setActivePage('company_profile');
-                  } else if (a === 'duplicate') {
-                    const newCompany = { ...company, id: companies.length + 1, name: `${company.name} (Cópia)` };
-                    setCompanies([newCompany, ...companies]);
-                  }
-
-                }} />
-
+                  ]}
+                  onAction={(action) => {
+                    if (action === 'edit') {
+                      openEditModal('company', company);
+                    } else {
+                      setViewingItem(company);
+                      setActivePage('company_profile');
+                    }
+                  }}
+                />
               </div>
-
-
             </div>
           </div>
         ))}

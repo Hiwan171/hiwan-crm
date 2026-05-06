@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
-import { X, User, Mail, Phone, Building2, Tag, Calendar, Briefcase, Shield, Plus, Zap } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { X, User, Mail, Phone, Building2, Tag, Calendar, Briefcase, Shield, Plus, Zap, Compass, AlertCircle, MapPin, Loader2 } from 'lucide-react';
 import { useData } from '../context/DataContext';
+
+const BRAZIL_STATES = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"];
 
 export default function Modal({ title, onClose, children }) {
   return (
@@ -8,7 +10,7 @@ export default function Modal({ title, onClose, children }) {
       <div className="modal-box">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
           <h2 className="modal-title" style={{ margin: 0 }}>{title}</h2>
-          <button className="icon-btn" onClick={onClose}><X size={16} /></button>
+          <button className="icon-btn" onClick={onClose} title="Fechar" aria-label="Fechar modal"><X size={16} /></button>
         </div>
         {children}
       </div>
@@ -17,24 +19,44 @@ export default function Modal({ title, onClose, children }) {
 }
 
 export function NewLeadModal({ type, onClose }) {
-  const { addContact, setCompanies, setTasks, setUsers, automationRules, setAutomationRules, editingItem, setEditingItem, updateItem } = useData();
-
-
-
+  const { addContact, addDeal, setCompanies, setTasks, setUsers, setAutomationRules, editingItem, setEditingItem, updateItem, showToast, user } = useData();
   
   const initialForm = {
     lead: { name: '', email: '', phone: '', company: '', tag: 'Novo', status: 'Lead', value: 'R$ 0' },
     contact: { name: '', email: '', phone: '', company: '', tag: 'Novo', status: 'Lead', value: 'R$ 0' },
-    company: { name: '', sector: 'Tecnologia', size: 'Médio', revenue: 'R$ 0' },
+    deal: { title: '', company: '', value: 'R$ 0', owner: user.name, tag: 'Novo', daysIn: 0, probability: 15, nextStep: 'Qualificar necessidade', source: 'Inbound (Site)', lossReason: '', address: '', city: '', state: '' },
+    company: { name: '', sector: 'Tecnologia', size: 'Médio', revenue: 'R$ 0', address: '', city: '', state: '' },
     task: { title: '', contact: '', due: '', priority: 'Média', type: 'task' },
     user: { name: '', email: '', role: 'Vendedor', status: 'Ativo' },
     automation: { stage: 'Lead', days: 1, action: '', desc: '' }
   };
 
-
-
   const [form, setForm] = useState(editingItem || initialForm[type] || initialForm.lead);
+  const [cities, setCities] = useState([]);
+  const [loadingCities, setLoadingCities] = useState(false);
+
   const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }));
+
+  // IBGE API integration for dynamic cities
+  useEffect(() => {
+    if (form.state) {
+      setLoadingCities(true);
+      fetch(`https://servicodados.ibge.gov.br/api/v1/localidades/estados/${form.state}/municipios`)
+        .then(res => res.json())
+        .then(data => {
+          const sorted = data.map(m => m.nome).sort((a, b) => a.localeCompare(b));
+          setCities(sorted);
+          setLoadingCities(false);
+        })
+        .catch(err => {
+          console.error("Error fetching cities:", err);
+          setLoadingCities(false);
+          setCities([]);
+        });
+    } else {
+      setCities([]);
+    }
+  }, [form.state]);
 
   const handleClose = () => {
     setEditingItem(null);
@@ -46,6 +68,7 @@ export function NewLeadModal({ type, onClose }) {
       const typeMap = {
         lead: 'contacts',
         contact: 'contacts',
+        deal: 'deal',
         company: 'companies',
         task: 'tasks',
         user: 'users',
@@ -53,16 +76,16 @@ export function NewLeadModal({ type, onClose }) {
       };
       updateItem(typeMap[type], form);
     } else {
-
-
-
       if (type === 'lead' || type === 'contact') {
         if (!form.name || !form.company) return;
         addContact(form);
+      } else if (type === 'deal') {
+        if (!form.title || !form.company) return;
+        addDeal(form);
       } else if (type === 'company') {
         if (!form.name) return;
         setCompanies(prev => [{
-          id: prev.length + 1,
+          id: Math.max(0, ...prev.map(item => Number(item.id)).filter(Number.isFinite)) + 1,
           ...form,
           initials: form.name.substring(0, 2).toUpperCase(),
           contacts: 0,
@@ -72,34 +95,39 @@ export function NewLeadModal({ type, onClose }) {
       } else if (type === 'task') {
         if (!form.title) return;
         setTasks(prev => [{
-          id: prev.length + 1,
+          id: Math.max(0, ...prev.map(item => Number(item.id)).filter(Number.isFinite)) + 1,
           ...form,
           status: 'Pendente'
         }, ...prev]);
+      } else if (type === 'user') {
+        if (!form.name || !form.email) return;
+        setUsers(prev => [{
+          id: Math.max(0, ...prev.map(item => Number(item.id)).filter(Number.isFinite)) + 1,
+          ...form,
+          status: form.status || 'Pendente'
+        }, ...prev]);
       } else if (type === 'automation') {
         if (!form.action) return;
-        setAutomationRules(prev => [...prev, { ...form, id: prev.length + 1 }]);
+        setAutomationRules(prev => [...prev, { ...form, id: Math.max(0, ...prev.map(item => Number(item.id)).filter(Number.isFinite)) + 1 }]);
       }
     }
 
+    showToast(editingItem ? 'Alterações salvas.' : 'Registro criado com sucesso.', 'success');
     handleClose();
   };
-
 
   const titles = {
     lead: editingItem ? 'Editar Lead' : 'Novo Lead',
     contact: editingItem ? 'Editar Contato' : 'Novo Contato',
+    deal: editingItem ? 'Editar Negócio' : 'Novo Negócio',
     company: editingItem ? 'Editar Empresa' : 'Nova Empresa',
     task: editingItem ? 'Editar Tarefa' : 'Nova Tarefa',
     user: editingItem ? 'Editar Usuário' : 'Convidar Usuário',
     automation: editingItem ? 'Editar Regra' : 'Nova Regra de Alerta'
   };
 
-
-
   return (
     <Modal title={titles[type]} onClose={handleClose}>
-
       {(type === 'lead' || type === 'contact') && (
         <>
           <div className="input-group">
@@ -129,6 +157,98 @@ export function NewLeadModal({ type, onClose }) {
         </>
       )}
 
+      {type === 'deal' && (
+        <>
+          <div className="input-group">
+            <label className="input-label"><Briefcase size={12} style={{ display: 'inline', marginRight: 4 }} />Título do Negócio</label>
+            <input className="input-field" placeholder="Ex: Proposta CRM - Empresa X" value={form.title} onChange={set('title')} />
+          </div>
+          <div className="input-group">
+            <label className="input-label"><Building2 size={12} style={{ display: 'inline', marginRight: 4 }} />Empresa</label>
+            <input className="input-field" placeholder="Nome da empresa" value={form.company} onChange={set('company')} />
+          </div>
+          
+          <div className="input-group">
+            <label className="input-label"><MapPin size={12} style={{ display: 'inline', marginRight: 4 }} />Endereço Completo</label>
+            <input className="input-field" placeholder="Ex: Av. Afonso Pena, 1500" value={form.address} onChange={set('address')} />
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <div className="input-group">
+              <label className="input-label">Estado</label>
+              <select className="input-field" value={form.state} onChange={set('state')}>
+                <option value="">Selecione...</option>
+                {BRAZIL_STATES.map(uf => <option key={uf} value={uf}>{uf}</option>)}
+              </select>
+            </div>
+            <div className="input-group">
+              <label className="input-label">
+                Cidade {loadingCities && <Loader2 size={10} className="animate-spin" style={{ display: 'inline', marginLeft: 4 }} />}
+              </label>
+              <select className="input-field" value={form.city} onChange={set('city')} disabled={!form.state || loadingCities}>
+                <option value="">{loadingCities ? 'Carregando...' : 'Selecione...'}</option>
+                {cities.map(city => <option key={city} value={city}>{city}</option>)}
+              </select>
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <div className="input-group">
+              <label className="input-label">Valor</label>
+              <input className="input-field" placeholder="R$ 0" value={form.value} onChange={set('value')} />
+            </div>
+            <div className="input-group">
+              <label className="input-label"><Tag size={12} style={{ display: 'inline', marginRight: 4 }} />Temperatura</label>
+              <select className="input-field" value={form.tag} onChange={set('tag')}>
+                <option>Novo</option><option>Quente</option><option>Morno</option><option>Frio</option><option>Fechado</option><option>Perdido</option>
+              </select>
+            </div>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <div className="input-group">
+              <label className="input-label"><User size={12} style={{ display: 'inline', marginRight: 4 }} />Responsável</label>
+              <input className="input-field" placeholder="Responsável" value={form.owner} onChange={set('owner')} />
+            </div>
+            <div className="input-group">
+              <label className="input-label">Probabilidade (%)</label>
+              <input className="input-field" type="number" min="0" max="100" value={form.probability} onChange={set('probability')} />
+            </div>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <div className="input-group">
+              <label className="input-label">Dias no estágio</label>
+              <input className="input-field" type="number" min="0" value={form.daysIn} onChange={set('daysIn')} />
+            </div>
+            <div className="input-group">
+              <label className="input-label">Próximo passo</label>
+              <input className="input-field" placeholder="Ex: Enviar proposta" value={form.nextStep || ''} onChange={set('nextStep')} />
+            </div>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <div className="input-group">
+              <label className="input-label"><Compass size={12} style={{ display: 'inline', marginRight: 4 }} />Origem do Lead</label>
+              <select className="input-field" value={form.source} onChange={set('source')}>
+                <option>Inbound (Site)</option>
+                <option>Indicação</option>
+                <option>Linkedin</option>
+                <option>Outbound</option>
+                <option>Eventos</option>
+              </select>
+            </div>
+            <div className="input-group">
+              <label className="input-label"><AlertCircle size={12} style={{ display: 'inline', marginRight: 4 }} />Motivo de Perda</label>
+              <select className="input-field" value={form.lossReason} onChange={set('lossReason')}>
+                <option value="">Nenhum</option>
+                <option>Preço</option>
+                <option>Concorrência</option>
+                <option>Sem Budget</option>
+                <option>Falta de Recurso</option>
+                <option>Timing</option>
+              </select>
+            </div>
+          </div>
+        </>
+      )}
+
       {type === 'company' && (
         <>
           <div className="input-group">
@@ -149,6 +269,28 @@ export function NewLeadModal({ type, onClose }) {
             <div className="input-group">
               <label className="input-label">Receita</label>
               <input className="input-field" placeholder="R$ 0" value={form.revenue} onChange={set('revenue')} />
+            </div>
+          </div>
+          <div className="input-group">
+            <label className="input-label"><MapPin size={12} style={{ display: 'inline', marginRight: 4 }} />Endereço Completo</label>
+            <input className="input-field" placeholder="Ex: Av. Paulista, 1000" value={form.address || ''} onChange={set('address')} />
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <div className="input-group">
+              <label className="input-label">Estado</label>
+              <select className="input-field" value={form.state} onChange={set('state')}>
+                <option value="">Selecione...</option>
+                {BRAZIL_STATES.map(uf => <option key={uf} value={uf}>{uf}</option>)}
+              </select>
+            </div>
+            <div className="input-group">
+              <label className="input-label">
+                Cidade {loadingCities && <Loader2 size={10} className="animate-spin" style={{ display: 'inline', marginLeft: 4 }} />}
+              </label>
+              <select className="input-field" value={form.city} onChange={set('city')} disabled={!form.state || loadingCities}>
+                <option value="">{loadingCities ? 'Carregando...' : 'Selecione...'}</option>
+                {cities.map(city => <option key={city} value={city}>{city}</option>)}
+              </select>
             </div>
           </div>
         </>
@@ -233,14 +375,12 @@ export function NewLeadModal({ type, onClose }) {
         </>
       )}
 
-
       <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
         <button className="btn btn-ghost" style={{ flex: 1 }} onClick={handleClose}>Cancelar</button>
         <button className="btn btn-primary" style={{ flex: 1 }} onClick={handleSubmit}>
           {editingItem ? 'Salvar Alterações' : 'Salvar'}
         </button>
       </div>
-
     </Modal>
   );
 }

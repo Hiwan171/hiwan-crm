@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { MoreHorizontal, Edit, Trash2, User, ExternalLink, Shield, Copy, History } from 'lucide-react';
+import { MoreHorizontal, Edit, Trash2, User, Copy, History } from 'lucide-react';
 
 export default function ActionMenu({ options, onAction }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -152,6 +152,8 @@ export default function ActionMenu({ options, onAction }) {
           borderColor: isOpen ? 'var(--accent)' : 'var(--border)'
         }} 
         onClick={handleToggle}
+        title="Mais ações"
+        aria-label="Abrir menu de ações"
       >
         <MoreHorizontal size={14} color={isOpen ? 'var(--accent)' : 'var(--text-secondary)'} />
       </button>

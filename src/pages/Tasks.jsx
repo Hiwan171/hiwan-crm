@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Plus, CheckSquare, Phone, Mail, Calendar, Star, Trash2, Check } from 'lucide-react';
+import { useState } from 'react';
+import { Plus, Phone, Mail, Calendar, Star, Check } from 'lucide-react';
 import { useData } from '../context/DataContext';
 import ActionMenu from '../components/ActionMenu';
 
@@ -10,7 +10,10 @@ const TYPE_ICONS = { call: Phone, email: Mail, meeting: Calendar, task: Star };
 const TYPE_COLORS = { call: '#22C55E', email: '#3B82F6', meeting: '#8B5CF6', task: '#F59E0B' };
 
 export default function Tasks() {
-  const { tasks, setTasks, updateTaskStatus, searchQuery, setActiveModal } = useData();
+  const {
+    tasks, setTasks, updateTaskStatus, searchQuery, setActiveModal, openEditModal,
+    showToast, confirmAction, deleteWithUndo, isBootLoading
+  } = useData();
 
   const [filter, setFilter] = useState('Todos');
 
@@ -42,7 +45,7 @@ export default function Tasks() {
       </div>
 
       {/* Stats strip */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 20 }}>
+      <div className="summary-grid">
         {[
           ['Total', counts.total, '#FF6B2B'],
           ['Pendentes', counts.pending, '#F59E0B'],
@@ -67,7 +70,18 @@ export default function Tasks() {
 
       {/* Task list */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {filtered.map(task => {
+        {isBootLoading && Array.from({ length: 5 }).map((_, index) => (
+          <div className="skeleton-row" key={`task-skeleton-${index}`} />
+        ))}
+
+        {!isBootLoading && filtered.length === 0 && (
+          <div className="empty-state premium-empty">
+            <strong>Nenhuma tarefa encontrada</strong>
+            <span>Ajuste os filtros ou crie um novo follow-up.</span>
+          </div>
+        )}
+
+        {!isBootLoading && filtered.map(task => {
           const TypeIcon = TYPE_ICONS[task.type] || Star;
           const typeColor = TYPE_COLORS[task.type] || '#FF6B2B';
           const isDone = task.status === 'Concluída';
@@ -97,11 +111,27 @@ export default function Tasks() {
                   <ActionMenu 
                     onAction={(a) => {
                       if (a === 'delete') {
-                        if (window.confirm('Excluir esta tarefa?')) {
-                          setTasks(prev => prev.filter(t => t.id !== task.id));
-                        }
+                        confirmAction({
+                          title: 'Remover tarefa?',
+                          message: `${task.title} sera removida da agenda. Voce podera desfazer logo apos a exclusao.`,
+                          confirmLabel: 'Remover',
+                          danger: true,
+                          onConfirm: () => deleteWithUndo('tasks', task, task.title),
+                        });
+                      } else if (a === 'edit') {
+                        openEditModal('task', task);
+                      } else if (a === 'duplicate') {
+                        setTasks(prev => [{
+                          ...task,
+                          id: Math.max(0, ...prev.map(item => Number(item.id)).filter(Number.isFinite)) + 1,
+                          title: `${task.title} (Cópia)`,
+                          status: 'Pendente',
+                        }, ...prev]);
+                        showToast('Tarefa duplicada.', 'success');
+                      } else if (a === 'view' || a === 'history') {
+                        showToast(`${task.title} vence em ${task.due || 'data não definida'}.`);
                       } else {
-                        alert(`Tarefa: ${a}`);
+                        showToast(`Ação "${a}" executada.`);
                       }
                     }}
                   />

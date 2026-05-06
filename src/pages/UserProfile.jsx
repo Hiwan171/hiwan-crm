@@ -1,11 +1,21 @@
-import React from 'react';
-import { ArrowLeft, User, Mail, Shield, Zap, Calendar, MapPin, Phone, Star, History, CheckCircle2, Clock } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowLeft, User, Mail, Shield, Zap, Calendar, MapPin, Phone, History, CheckCircle2, Clock } from 'lucide-react';
 import { useData } from '../context/DataContext';
 
 export default function UserProfile({ onBack }) {
-  const { viewingItem: user } = useData();
+  const { viewingItem: user, openEditModal, updateItem, showToast } = useData();
+  const [showAllLogs, setShowAllLogs] = useState(false);
 
   if (!user) return null;
+
+  const logs = [
+    { action: 'Concluiu tarefa', target: 'Enviar contrato - TechFlow Inc', time: 'Há 10 min', icon: CheckCircle2, color: 'var(--success)' },
+    { action: 'Criou novo Lead', target: 'Roberto Silva - Apex Corp', time: 'Há 2 horas', icon: Zap, color: 'var(--accent)' },
+    { action: 'Atualizou pipeline', target: 'Mover deal para Negociação', time: 'Há 5 horas', icon: Clock, color: 'var(--warning)' },
+    { action: 'Realizou login', target: 'Acesso via Desktop (Belo Horizonte)', time: 'Hoje, 08:30', icon: User, color: 'var(--text-muted)' },
+    { action: 'Exportou relatório', target: 'Relatórios & Analytics', time: 'Ontem, 17:10', icon: History, color: 'var(--info)' },
+    { action: 'Atualizou contato', target: 'Ana Rodrigues - TechFlow Inc', time: 'Ontem, 11:22', icon: CheckCircle2, color: 'var(--success)' },
+  ];
 
   return (
     <div className="page-content" style={{ animation: 'fadeIn 0.4s ease-out' }}>
@@ -20,8 +30,8 @@ export default function UserProfile({ onBack }) {
           </div>
         </div>
         <div style={{ display: 'flex', gap: 10 }}>
-          <button className="btn btn-secondary btn-sm"><Mail size={14} /> Enviar Mensagem</button>
-          <button className="btn btn-primary btn-sm"><Shield size={14} /> Gerenciar Permissões</button>
+          <button className="btn btn-secondary btn-sm" onClick={() => { window.location.assign(`mailto:${user.email}`); }}><Mail size={14} /> Enviar Mensagem</button>
+          <button className="btn btn-primary btn-sm" onClick={() => openEditModal('user', user)}><Shield size={14} /> Gerenciar Permissões</button>
         </div>
       </div>
 
@@ -91,12 +101,7 @@ export default function UserProfile({ onBack }) {
             </h3>
             
             <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
-              {[
-                { action: 'Concluiu tarefa', target: 'Enviar contrato - TechFlow Inc', time: 'Há 10 min', icon: CheckCircle2, color: 'var(--success)' },
-                { action: 'Criou novo Lead', target: 'Roberto Silva - Apex Corp', time: 'Há 2 horas', icon: Zap, color: 'var(--accent)' },
-                { action: 'Atualizou pipeline', target: 'Mover deal para Negociação', time: 'Há 5 horas', icon: Clock, color: 'var(--warning)' },
-                { action: 'Realizou login', target: 'Acesso via Desktop (Belo Horizonte)', time: 'Hoje, 08:30', icon: User, color: 'var(--text-muted)' },
-              ].map((log, i) => (
+              {(showAllLogs ? logs : logs.slice(0, 4)).map((log, i) => (
                 <div key={i} style={{ 
                   display: 'flex', 
                   gap: 16, 
@@ -126,7 +131,9 @@ export default function UserProfile({ onBack }) {
               ))}
             </div>
             
-            <button className="btn btn-secondary btn-sm" style={{ width: '100%', marginTop: 20 }}>Ver Log Completo de Auditoria</button>
+            <button className="btn btn-secondary btn-sm" style={{ width: '100%', marginTop: 20 }} onClick={() => setShowAllLogs(show => !show)}>
+              {showAllLogs ? 'Ver Menos' : 'Ver Log Completo de Auditoria'}
+            </button>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
@@ -153,7 +160,16 @@ export default function UserProfile({ onBack }) {
                 <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 8 }}>
                   <CheckCircle2 size={14} color="var(--success)" /> Senha alterada há 15 dias
                 </div>
-                <button className="btn btn-secondary btn-sm" style={{ marginTop: 10 }}>Redefinir Acesso</button>
+                <button
+                  className="btn btn-secondary btn-sm"
+                  style={{ marginTop: 10 }}
+                  onClick={() => {
+                    updateItem('users', { ...user, status: 'Pendente' });
+                    showToast(`Acesso de ${user.name} redefinido.`, 'success');
+                  }}
+                >
+                  Redefinir Acesso
+                </button>
               </div>
             </div>
           </div>

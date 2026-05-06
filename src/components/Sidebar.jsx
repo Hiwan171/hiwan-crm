@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useData } from '../context/DataContext';
 
 import {
   LayoutDashboard, Users, Building2, Briefcase, CheckSquare,
   Calendar, BarChart3, Settings, ChevronLeft, ChevronRight,
-  Bell, Search, Plus, Moon, RefreshCw, LogOut, User, Zap,
+  LogOut, Zap,
 } from 'lucide-react';
 
 const NAV = [
@@ -46,7 +46,7 @@ const NAV = [
 ];
 
 export default function Sidebar() {
-  const { user, setIsLoggedIn, activePage, setActivePage } = useData();
+  const { user, setIsLoggedIn, activePage, setActivePage, showToast } = useData();
 
   const [collapsed, setCollapsed] = useState(false);
 
@@ -104,8 +104,12 @@ export default function Sidebar() {
               </div>
             </div>
             <button 
-              onClick={() => setIsLoggedIn(false)} 
+              onClick={() => {
+                showToast('Sessão encerrada.');
+                setIsLoggedIn(false);
+              }}
               title="Sair"
+              aria-label="Sair do sistema"
               style={{ background: 'none', border: 'none', color: 'var(--danger)', opacity: 0.7, cursor: 'pointer', padding: 4 }}
               onMouseEnter={e => e.currentTarget.style.opacity = 1}
               onMouseLeave={e => e.currentTarget.style.opacity = 0.7}
@@ -120,6 +124,7 @@ export default function Sidebar() {
           className="nav-item"
           onClick={() => setCollapsed(c => !c)}
           title={collapsed ? 'Expandir' : 'Recolher'}
+          aria-label={collapsed ? 'Expandir menu lateral' : 'Recolher menu lateral'}
         >
           {collapsed
             ? <ChevronRight size={18} className="nav-icon" />

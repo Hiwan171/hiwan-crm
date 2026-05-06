@@ -1,10 +1,12 @@
-import React from 'react';
-import { Users as UsersIcon, Plus, Mail, Shield, UserCheck, UserX, Search, MoreHorizontal, Zap, Key, ShieldCheck } from 'lucide-react';
+import { Users as UsersIcon, Plus, Mail, Shield, Zap, Key, ShieldCheck } from 'lucide-react';
 import { useData } from '../context/DataContext';
 import ActionMenu from '../components/ActionMenu';
 
 export default function UsersPage() {
-  const { users, setUsers, deleteUser, searchQuery, user: currentUser, setActiveModal, setViewingItem, setActivePage, openEditModal } = useData();
+  const {
+    users, setUsers, searchQuery, user: currentUser, setActiveModal, setViewingItem,
+    setActivePage, openEditModal, showToast, confirmAction, deleteWithUndo, isBootLoading
+  } = useData();
 
 
 
@@ -31,14 +33,14 @@ export default function UsersPage() {
           <p className="page-subtitle">Controle de acessos e permissões administrativas</p>
         </div>
         {isAdmin && (
-          <button className="btn btn-primary" style={{ boxShadow: '0 4px 15px rgba(255,107,43,0.3)' }}>
+          <button className="btn btn-primary" style={{ boxShadow: '0 4px 15px rgba(255,107,43,0.3)' }} onClick={() => setActiveModal('user')}>
             <Plus size={16} /> Convidar Usuário
           </button>
         )}
       </div>
 
       {/* KPI Cards for Users */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, marginBottom: 24 }}>
+      <div className="team-kpi-grid">
         {[
           { label: 'Total de Membros', value: users.length, icon: UsersIcon, color: '#3B82F6' },
           { label: 'Administradores', value: users.filter(u => u.role === 'Administrador').length, icon: ShieldCheck, color: '#FF6B2B' },
@@ -68,7 +70,24 @@ export default function UsersPage() {
             </tr>
           </thead>
           <tbody>
-            {filtered.map(u => {
+            {isBootLoading && Array.from({ length: 4 }).map((_, index) => (
+              <tr key={`user-skeleton-${index}`}>
+                <td colSpan={4}><div className="skeleton-row" /></td>
+              </tr>
+            ))}
+
+            {!isBootLoading && filtered.length === 0 && (
+              <tr>
+                <td colSpan={4}>
+                  <div className="empty-state premium-empty">
+                    <strong>Nenhum membro encontrado</strong>
+                    <span>Ajuste a busca ou convide um novo usuario.</span>
+                  </div>
+                </td>
+              </tr>
+            )}
+
+            {!isBootLoading && filtered.map(u => {
               const roleInfo = getRoleBadge(u.role);
               const initials = u.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
               return (
@@ -126,11 +145,26 @@ export default function UsersPage() {
                     {isAdmin && (
                       <ActionMenu onAction={(a) => {
                         if (a === 'delete') {
-                          if (u.id === currentUser.id) return alert('Você não pode excluir a sua própria conta!');
-                          if (window.confirm(`Tem certeza que deseja remover ${u.name} da equipe?`)) deleteUser(u.id);
+                          if (u.id === currentUser.id) {
+                            showToast('Você não pode excluir a sua própria conta.', 'warning');
+                            return;
+                          }
+                          confirmAction({
+                            title: 'Remover usuário?',
+                            message: `${u.name} perdera acesso ao CRM. Voce podera desfazer logo apos a exclusao.`,
+                            confirmLabel: 'Remover',
+                            danger: true,
+                            onConfirm: () => deleteWithUndo('users', u, u.name),
+                          });
                         } else if (a === 'duplicate') {
-                          const newUser = { ...u, id: users.length + 1, name: `${u.name} (Cópia)`, status: 'Pendente' };
+                          const newUser = {
+                            ...u,
+                            id: Math.max(0, ...users.map(item => Number(item.id)).filter(Number.isFinite)) + 1,
+                            name: `${u.name} (Cópia)`,
+                            status: 'Pendente',
+                          };
                           setUsers([...users, newUser]);
+                          showToast('Usuário duplicado como convite pendente.', 'success');
                         } else if (a === 'view' || a === 'history') {
                           setViewingItem(u);
                           setActivePage('user_profile');
@@ -159,7 +193,7 @@ export default function UsersPage() {
           <Zap size={18} color="var(--accent)" fill="var(--accent)" /> Configuração de Permissões (RBAC)
         </h4>
         
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 24 }}>
+        <div className="permission-grid">
           {[
             { 
               title: 'Administradores', 
